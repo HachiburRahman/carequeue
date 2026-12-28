@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: carequeue
+      POSTGRES_PASSWORD: carequeue_local_only
+      POSTGRES_DB: carequeue
+    ports:
+      - '127.0.0.1:54329:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U carequeue -d carequeue']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  pgdata:
