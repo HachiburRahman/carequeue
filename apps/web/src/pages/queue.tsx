@@ -82,7 +82,7 @@ function Queue({ id, me }: { id: string; me: Me }) {
               </p>
             )}
             {appointments.length ? (
-              <table>
+              <table className="queue-table">
                 <thead>
                   <tr>
                     <th>#</th>

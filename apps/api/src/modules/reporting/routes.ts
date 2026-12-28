@@ -30,13 +30,17 @@ route({
             WHERE s.branch_id = b.id AND (s.starts_at AT TIME ZONE $1)::date BETWEEN range.d1 AND range.d2
          ) ap
          CROSS JOIN LATERAL (
-           SELECT COUNT(*) FILTER (WHERE i.status NOT IN ('RELEASED', 'CANCELLED')) AS "testsPending",
-                  COUNT(*) FILTER (WHERE i.status NOT IN ('RELEASED', 'CANCELLED') AND i.due_at < now())
+           SELECT COUNT(*) FILTER (WHERE i.status <> 'CANCELLED' AND rel.first_at IS NULL) AS "testsPending",
+                  COUNT(*) FILTER (WHERE i.status <> 'CANCELLED' AND rel.first_at IS NULL AND i.due_at < now())
                     AS "testsOverdue",
-                  COUNT(*) FILTER (WHERE i.status = 'RELEASED'
-                                     AND (i.updated_at AT TIME ZONE $1)::date BETWEEN range.d1 AND range.d2)
+                  COUNT(*) FILTER (WHERE (rel.first_at AT TIME ZONE $1)::date BETWEEN range.d1 AND range.d2)
                     AS "testsReleased"
-             FROM order_items i JOIN test_orders o ON o.id = i.order_id WHERE o.branch_id = b.id
+             FROM order_items i JOIN test_orders o ON o.id = i.order_id
+            CROSS JOIN LATERAL (
+              -- Amendments keep the date the patient first got a report.
+              SELECT MIN(released_at) AS first_at FROM reports WHERE order_item_id = i.id
+            ) rel
+            WHERE o.branch_id = b.id
          ) lab
          CROSS JOIN LATERAL (
            SELECT COALESCE(SUM(p.amount) FILTER (WHERE p.kind = 'PAYMENT'), 0)::int AS collected,

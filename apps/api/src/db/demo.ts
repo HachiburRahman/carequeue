@@ -129,7 +129,7 @@ async function seedDirectory() {
   return true;
 }
 
-/** Tops up two weeks of sessions; the overlap constraint makes repeats no-ops. */
+/** Tops up two weeks of sessions; existing and cancelled ones are left alone. */
 async function seedSessions() {
   await withTx(async (tx) => {
     for (const [login, , , branch, start, end, minutes] of doctors) {
@@ -142,6 +142,9 @@ async function seedSessions() {
           CROSS JOIN LATERAL (
             SELECT (now() AT TIME ZONE $5)::date + n AS day FROM generate_series(0, 13) n
           ) days
+          -- The overlap constraint ignores cancelled sessions; do not bring those back.
+          WHERE NOT EXISTS (SELECT 1 FROM clinic_sessions s
+                             WHERE s.doctor_id = d.id AND s.starts_at = (day + $3::time) AT TIME ZONE $5)
          ON CONFLICT DO NOTHING`,
         [login, branch, start, end, config.timezone, minutes],
       );

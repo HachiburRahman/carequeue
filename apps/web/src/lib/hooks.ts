@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { api } from './api';
+import { api, API_BASE } from './api';
 
 export type Me = {
   id: string;
@@ -41,21 +41,34 @@ export function useLiveUpdates() {
   const client = useQueryClient();
   const [online, setOnline] = useState(true);
   useEffect(() => {
-    const source = new EventSource('/api/events');
+    let source: EventSource;
     let timer: number | undefined;
+    let retry: number | undefined;
     const refresh = () => {
       clearTimeout(timer);
       // Several events from one action become one refetch.
       timer = window.setTimeout(() => void client.invalidateQueries(), 150);
     };
-    source.onopen = () => {
-      setOnline(true);
-      refresh(); // catch up on anything missed while disconnected
+    const connect = () => {
+      source = new EventSource(`${API_BASE}/api/events`, { withCredentials: true });
+      source.onopen = () => {
+        setOnline(true);
+        refresh(); // catch up on anything missed while disconnected
+      };
+      source.onmessage = refresh;
+      source.onerror = () => {
+        setOnline(false);
+        // The browser retries dropped connections itself, but gives up on an HTTP error.
+        if (source.readyState !== EventSource.CLOSED) return;
+        // If the reason is an ended session, this brings up the sign-in screen.
+        void client.invalidateQueries({ queryKey: ['/auth/me'] });
+        retry = window.setTimeout(connect, 5_000);
+      };
     };
-    source.onerror = () => setOnline(false);
-    source.onmessage = refresh;
+    connect();
     return () => {
       clearTimeout(timer);
+      clearTimeout(retry);
       source.close();
     };
   }, [client]);

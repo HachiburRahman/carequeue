@@ -27,6 +27,22 @@ export function createApp() {
   const app = express();
   if (config.trustProxy) app.set('trust proxy', 1);
   app.use(helmet());
+  // Credentialed CORS for a web app hosted on another site (e.g. Vercel); same-origin needs none of it.
+  app.use((req, res, next) => {
+    const origin = req.get('origin');
+    if (origin && config.origins.includes(origin)) {
+      res.set('Access-Control-Allow-Origin', origin);
+      res.set('Access-Control-Allow-Credentials', 'true');
+      res.set('Vary', 'Origin');
+      if (req.method === 'OPTIONS') {
+        res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        res.set('Access-Control-Allow-Headers', 'Content-Type, Idempotency-Key');
+        res.set('Access-Control-Max-Age', '600');
+        return void res.status(204).end();
+      }
+    }
+    next();
+  });
   if (!config.isTest) {
     // Request bodies, cookies and query strings (patient searches) stay out of the logs.
     app.use(

@@ -53,8 +53,11 @@ Sample sessions are created for the next 14 days.
 5. As **Pathologist**, approve. The patient's report appears, with a notification.
 6. As **Manager**, review the dashboard and audit trail.
 
+Activation codes look like `1006-K7MNP2QR`; the first part is the patient’s MRN number.
+
 To try account activation: as reception, find patient `01700000003`, press **Activation code**, then use
-"First time?" on the sign-in screen.
+"First time?" on the sign-in screen. If a relative already signs in with that phone number, the new account
+signs in with the patient’s MRN instead.
 
 ## Tests
 
@@ -81,6 +84,8 @@ Other checks, also run by CI: `npm run lint`, `npm run typecheck`, `npm run buil
 | `APP_ORIGIN`        | `http://localhost:5173` | Extra origins allowed to send writes       |
 | `SESSION_TTL_HOURS` | `12`                    | Sign-in lifetime                           |
 | `TRUST_PROXY`       | `false`                 | Set `true` behind a TLS proxy              |
+| `COOKIE_SAMESITE`   | `strict`                | `none` when the web app is on another site |
+| `VITE_API_URL`      | empty                   | Web build: API base URL when split-hosted  |
 | `DEMO_DATA`         | `false`                 | Seed and top up fictional data at start-up |
 | `SEED_PASSWORD`     | `Demo@12345`            | Password for seeded accounts               |
 

@@ -102,18 +102,21 @@ route({
   params: z.object({ id: z.uuid() }),
   handler: ({ actor, params }) =>
     withTx(async (tx) => {
-      const patient = await one(tx, 'SELECT user_id FROM patients WHERE id = $1 FOR UPDATE', [params.id]);
+      const patient = await one(tx, 'SELECT user_id, mrn FROM patients WHERE id = $1 FOR UPDATE', [
+        params.id,
+      ]);
       if (!patient) throw notFound('Patient');
       if (patient.user_id) throw conflict('HAS_ACCOUNT', 'This patient already has a login.');
       const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characters
-      const code = Array.from({ length: 8 }, () => alphabet[randomInt(alphabet.length)]).join('');
+      const secret = Array.from({ length: 8 }, () => alphabet[randomInt(alphabet.length)]).join('');
       await tx.query(
         `INSERT INTO activation_codes (patient_id, code_hash, expires_at)
          VALUES ($1, $2, now() + interval '24 hours')
          ON CONFLICT (patient_id) DO UPDATE SET code_hash = $2, expires_at = now() + interval '24 hours', attempts = 0`,
-        [params.id, sha256(code)],
+        [params.id, sha256(secret)],
       );
       await audit(tx, actor, 'patient.activation_code_issued', ['patient', params.id]);
-      return { code, expiresInHours: 24 };
+      // The MRN number in front says whose code it is.
+      return { code: `${patient.mrn.slice('MRN-'.length)}-${secret}`, expiresInHours: 24 };
     }),
 });

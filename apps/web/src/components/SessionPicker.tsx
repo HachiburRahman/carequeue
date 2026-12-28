@@ -49,7 +49,10 @@ export function SessionPicker({
       </div>
       <Loaded query={sessions}>
         {(rows) => {
-          const open = rows.filter((s) => s.status !== 'CLOSED' && new Date(s.endsAt).getTime() > Date.now());
+          const open = rows.filter(
+            (s) =>
+              s.status !== 'CLOSED' && new Date(s.endsAt).getTime() + s.delayMinutes * 60_000 > Date.now(),
+          );
           if (!open.length) return <Empty>No upcoming sessions match.</Empty>;
           return (
             <ul className="list">

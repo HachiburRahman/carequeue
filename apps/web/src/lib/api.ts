@@ -8,11 +8,15 @@ export class ApiError extends Error {
   }
 }
 
+// Empty = same origin (dev proxy or the single-server production build).
+export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
+
 export async function api<T = any>(path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${API_BASE}/api${path}`, {
       method: body === undefined ? 'GET' : 'POST',
+      credentials: 'include',
       headers: {
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
         ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey }),

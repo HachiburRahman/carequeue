@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ErrorNote } from '../components/ui';
 import { api } from '../lib/api';
 import { useAction } from '../lib/hooks';
@@ -14,6 +15,11 @@ const DEMO = [
 
 export function Login() {
   const [activating, setActivating] = useState(false);
+  const client = useQueryClient();
+  // A session can end without "Sign out"; the next person must not see its cached data.
+  useEffect(() => {
+    client.removeQueries({ predicate: (query) => query.queryKey[0] !== '/auth/me' });
+  }, [client]);
   const [form, setForm] = useState({ login: '', password: '', code: '' });
   const submit = useAction(async () => {
     if (activating)
@@ -38,13 +44,13 @@ export function Login() {
       >
         <h2>{activating ? 'Activate your patient account' : 'Sign in'}</h2>
         <label>
-          {activating ? 'Mobile number' : 'Email or mobile number'}
+          {activating ? 'Mobile number' : 'Email, mobile number or MRN'}
           <input required value={form.login} onChange={set('login')} autoComplete="username" />
         </label>
         {activating && (
           <label>
             Code from the front desk
-            <input required minLength={8} maxLength={8} value={form.code} onChange={set('code')} />
+            <input required placeholder="1006-K7MNP2QR" value={form.code} onChange={set('code')} />
           </label>
         )}
         <label>

@@ -102,6 +102,31 @@ describe('diagnostic workflow', () => {
     expect(detail.body.reports.map((r: { status: string }) => r.status)).toEqual(['RELEASED', 'SUPERSEDED']);
   });
 
+  it('does not count an amendment in progress as late, or release it twice', async () => {
+    const o = await upToReview();
+    await o.pathologist.agent.post(`${o.url}/approve`).send({ version: 4 }).expect(200);
+    await o.tech.agent
+      .post(`${o.url}/results`)
+      .send({ version: 5, values: { Glucose: 5.1 }, amendReason: 'Transcription error' })
+      .expect(200);
+    await pool.query(`UPDATE order_items SET due_at = now() - interval '1 day' WHERE id = $1`, [o.id]);
+
+    const worklist = (await o.tech.agent.get('/api/lab/worklist').expect(200)).body;
+    expect(worklist).toMatchObject([{ id: o.id, overdue: false }]);
+
+    const admin = await user('ADMIN');
+    const counts = async (query = '') => {
+      const rows = (await admin.agent.get(`/api/dashboard${query}`).expect(200)).body;
+      return rows.find((b: { branchId: number }) => b.branchId === o.branchId);
+    };
+    expect(await counts()).toMatchObject({ testsPending: 0, testsOverdue: 0, testsReleased: 1 });
+
+    // Approving the amendment tomorrow must not make it a second release.
+    await o.pathologist.agent.post(`${o.url}/approve`).send({ version: 6 }).expect(200);
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    expect(await counts(`?from=${tomorrow}&to=${tomorrow}`)).toMatchObject({ testsReleased: 0 });
+  });
+
   it('protects released reports and the audit trail even from direct SQL', async () => {
     const o = await upToReview();
     await o.pathologist.agent.post(`${o.url}/approve`).send({ version: 4 }).expect(200);

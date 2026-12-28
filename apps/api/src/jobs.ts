@@ -28,13 +28,13 @@ export async function closeFinishedSessions() {
     );
     for (const s of sessions) {
       await tx.query(
-        `UPDATE appointments SET status = 'NO_SHOW' WHERE session_id = $1 AND status IN ('BOOKED', 'SKIPPED')`,
+        `UPDATE appointments SET status = 'NO_SHOW' WHERE session_id = $1 AND status = 'BOOKED'`,
         [s.id],
       );
       const unseen = await many(
         tx,
         `UPDATE appointments SET status = 'NEEDS_RESCHEDULE'
-          WHERE session_id = $1 AND status = 'CHECKED_IN' RETURNING id, patient_id`,
+          WHERE session_id = $1 AND status IN ('CHECKED_IN', 'SKIPPED') RETURNING id, patient_id`,
         [s.id],
       );
       await voidCharges(

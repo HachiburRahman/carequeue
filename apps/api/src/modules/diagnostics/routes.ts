@@ -92,7 +92,10 @@ route({
       pool,
       `SELECT i.id, i.status, i.version, i.barcode, i.due_at AS "dueAt", t.name AS "testName",
               t.sample_type AS "sampleType", p.full_name AS "patientName", p.mrn, b.name AS "branchName",
-              (i.due_at < now() AND i.status <> 'RELEASED') IS TRUE AS overdue
+              -- An amendment in progress is not late: the patient already has a report.
+              (i.due_at < now() AND NOT EXISTS (
+                 SELECT 1 FROM reports r WHERE r.order_item_id = i.id AND r.released_at IS NOT NULL
+              )) IS TRUE AS overdue
          FROM order_items i
          JOIN test_orders o ON o.id = i.order_id
          JOIN lab_tests t ON t.id = i.test_id

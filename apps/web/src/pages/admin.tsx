@@ -74,7 +74,7 @@ export function Audit() {
       <Loaded query={log}>
         {(rows) =>
           rows.length ? (
-            <table>
+            <table className="audit-table">
               <thead>
                 <tr>
                   <th>When</th>

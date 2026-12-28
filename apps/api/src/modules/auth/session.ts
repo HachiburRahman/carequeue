@@ -17,7 +17,7 @@ export async function startSession(db: Db, res: Response, userId: string) {
   res.cookie(COOKIE, token, {
     httpOnly: true,
     secure: config.isProd,
-    sameSite: 'strict',
+    sameSite: config.cookieSameSite,
     maxAge: config.sessionTtlMs,
     path: '/',
   });

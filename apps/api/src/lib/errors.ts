@@ -31,7 +31,9 @@ const CONSTRAINTS: Record<string, [string, string]> = {
 };
 
 export function fromDbError(err: unknown): AppError | undefined {
-  const { constraint } = err as { constraint?: string };
+  const { constraint, code } = err as { constraint?: string; code?: string };
+  // Foreign key violation: the request named a patient, doctor or branch that does not exist.
+  if (code === '23503') return notFound('A record this request refers to was');
   const hit = constraint ? CONSTRAINTS[constraint] : undefined;
   return hit && conflict(hit[0], hit[1]);
 }

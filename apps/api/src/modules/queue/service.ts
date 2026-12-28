@@ -143,6 +143,10 @@ export async function checkIn(tx: pg.PoolClient, actor: Actor, id: string) {
   await announce(tx, session, appointment.patientId);
 }
 
+/** A patient who was skipped and came back has a new turn, so they are told again. */
+const noticeKey = (kind: 'turn' | 'soon', a: { id: string; requeued_at: Date | null }) =>
+  `${kind}:${a.id}:${a.requeued_at?.getTime() ?? 0}`;
+
 export async function callNext(tx: pg.PoolClient, actor: Actor, sessionId: string) {
   const session = await lockSession(tx, sessionId);
   assertSessionStaff(actor, session);
@@ -155,9 +159,9 @@ export async function callNext(tx: pg.PoolClient, actor: Actor, sessionId: strin
   );
   if (busy) throw conflict('ROOM_BUSY', 'Finish the current consultation before calling the next patient.');
 
-  const waiting = await many<{ id: string; patient_id: string; serial_no: number }>(
+  const waiting = await many<{ id: string; patient_id: string; serial_no: number; requeued_at: Date | null }>(
     tx,
-    `SELECT id, patient_id, serial_no FROM appointments
+    `SELECT id, patient_id, serial_no, requeued_at FROM appointments
       WHERE session_id = $1 AND status = 'CHECKED_IN' ORDER BY ${QUEUE_ORDER} LIMIT 3`,
     [sessionId],
   );
@@ -170,7 +174,7 @@ export async function callNext(tx: pg.PoolClient, actor: Actor, sessionId: strin
     tx,
     next.patient_id,
     `It is your turn: ${session.doctorName} is ready for serial ${next.serial_no}.`,
-    `turn:${next.id}`,
+    noticeKey('turn', next),
   );
   // Lets someone who stepped out walk back in time.
   if (soon)
@@ -178,7 +182,7 @@ export async function callNext(tx: pg.PoolClient, actor: Actor, sessionId: strin
       tx,
       soon.patient_id,
       `Almost your turn: one patient is ahead of you for ${session.doctorName}.`,
-      `soon:${soon.id}`,
+      noticeKey('soon', soon),
     );
   await audit(tx, actor, 'appointment.called', ['appointment', next.id], {}, session.branchId);
   await announce(tx, session);

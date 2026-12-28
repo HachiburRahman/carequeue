@@ -259,6 +259,52 @@ tr.voided td {
   text-decoration: line-through;
   color: var(--muted);
 }
+/* On phones these two tables are too wide, so each row becomes a small block. */
+@media (max-width: 600px) {
+  .audit-table,
+  .audit-table tbody,
+  .audit-table tr,
+  .audit-table td,
+  .queue-table,
+  .queue-table tbody {
+    display: block;
+  }
+  .audit-table thead,
+  .queue-table thead {
+    display: none;
+  }
+  .audit-table tr,
+  .queue-table tr {
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .audit-table td,
+  .queue-table td {
+    padding: 0;
+    border: 0;
+  }
+  .audit-table .wrap {
+    max-width: none;
+  }
+  .queue-table tr {
+    display: grid;
+    grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+  }
+  .queue-table td:nth-child(2) span {
+    display: block;
+  }
+  .queue-table td:last-child {
+    grid-column: 2 / -1;
+  }
+  .queue-table .row {
+    justify-content: flex-start;
+    margin-top: 0.4rem;
+  }
+  .queue-table .row:empty {
+    display: none;
+  }
+}
 .badge {
   font-size: 0.74rem;
   font-weight: 700;

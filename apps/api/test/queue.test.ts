@@ -88,6 +88,34 @@ describe('live queue', () => {
   });
 });
 
+describe('skipped patients', () => {
+  it('are not charged if the session closes before they return', async () => {
+    const c = await waitingRoom(1);
+    const [p] = c.people;
+    await c.doctor.agent.post(`/api/sessions/${c.sessionId}/call-next`).expect(200);
+    await c.doctor.agent.post(`/api/appointments/${p.appointmentId}/skip`).expect(200);
+    await pool.query(
+      `UPDATE clinic_sessions SET starts_at = now() - interval '6 hours', ends_at = now() - interval '5 hours' WHERE id = $1`,
+      [c.sessionId],
+    );
+    await closeFinishedSessions();
+    expect((await mine(p)).status).toBe('NEEDS_RESCHEDULE');
+    expect((await p.agent.get('/api/invoices')).body[0].due).toBe(0);
+  });
+
+  it('are told again when called after returning', async () => {
+    const c = await waitingRoom(1);
+    const [p] = c.people;
+    const callNext = () => c.doctor.agent.post(`/api/sessions/${c.sessionId}/call-next`).expect(200);
+    await callNext();
+    await c.doctor.agent.post(`/api/appointments/${p.appointmentId}/skip`).expect(200);
+    await c.reception.agent.post(`/api/appointments/${p.appointmentId}/requeue`).expect(200);
+    await callNext();
+    const notes = (await p.agent.get('/api/notifications').expect(200)).body;
+    expect(notes.filter((n: { message: string }) => n.message.startsWith('It is your turn'))).toHaveLength(2);
+  });
+});
+
 describe('notification outbox', () => {
   it('retries a failed delivery later and never loses the message', async () => {
     await pool.query(`UPDATE notifications SET delivery_status = 'SENT'`);

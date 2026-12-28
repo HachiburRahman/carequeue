@@ -54,6 +54,41 @@ describe('money', () => {
 });
 
 describe('access control', () => {
+  it('lets relatives who share a phone each activate their own login', async () => {
+    const c = await clinic();
+    const phone = `01${String(Date.now()).slice(-9)}`;
+    const password = 'Family@12345';
+    const activate = async (fullName: string) => {
+      const registered = await c.reception.agent
+        .post('/api/patients')
+        .send({ fullName, phone, dob: '1990-01-01', gender: 'F' })
+        .expect(200);
+      const issued = await c.reception.agent
+        .post(`/api/patients/${registered.body.id}/activation-code`)
+        .expect(200);
+      const agent = request.agent(app);
+      await agent.post('/api/auth/activate').send({ phone, code: issued.body.code, password }).expect(200);
+      return { agent, ...(registered.body as { id: string; mrn: string }) };
+    };
+
+    await activate('Mother Shared');
+    const child = await activate('Child Shared');
+
+    const signedIn = request.agent(app);
+    await signedIn.post('/api/auth/login').send({ login: child.mrn, password }).expect(200);
+    expect((await signedIn.get('/api/auth/me')).body.patientId).toBe(child.id);
+    const notes = (await child.agent.get('/api/notifications').expect(200)).body;
+    expect(notes[0].message).toContain(child.mrn);
+  });
+
+  it('answers 404, not 500, for a record that does not exist', async () => {
+    const c = await clinic();
+    await c.admin.agent
+      .post('/api/appointments')
+      .send({ sessionId: c.sessionId, patientId: '00000000-0000-4000-8000-000000000000' })
+      .expect(404);
+  });
+
   it('requires a session', async () => {
     await request(app).get('/api/appointments/mine').expect(401);
   });
@@ -108,9 +143,32 @@ describe('access control', () => {
 
     await activate('01800000001', await register('01800000001')).expect(200);
 
-    const code = await register('01800000002');
-    for (let i = 0; i < 5; i++) await activate('01800000002', 'ZZZZZZZZ').expect(400);
+    const code: string = await register('01800000002');
+    const wrong = `${code.slice(0, -8)}ZZZZZZZZ`;
+    for (let i = 0; i < 5; i++) await activate('01800000002', wrong).expect(400);
     await activate('01800000002', code).expect(400);
+  });
+
+  it('counts a wrong code against one relative only', async () => {
+    const reception = await user('RECEPTIONIST', await branch());
+    const phone = '01800000003';
+    const issue = async (fullName: string): Promise<string> => {
+      const res = await reception.agent
+        .post('/api/patients')
+        .send({ fullName, phone, dob: '1980-01-01', gender: 'M' })
+        .expect(200);
+      return (await reception.agent.post(`/api/patients/${res.body.id}/activation-code`).expect(200)).body
+        .code;
+    };
+    const activate = (code: string) =>
+      request(app).post('/api/auth/activate').send({ phone, code, password: 'Secret@123' });
+    const [first, second] = [await issue('First Relative'), await issue('Second Relative')];
+
+    for (let i = 0; i < 5; i++) await activate(`${first.slice(0, -8)}ZZZZZZZZ`).expect(400);
+
+    await activate(first).expect(400);
+    // Typed without the dash and in lower case, as people do.
+    await activate(second.replace('-', '').toLowerCase()).expect(200);
   });
 });
 
