@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { many, one, pool, withTx } from '../../db/pool.js';
-import { audit } from '../../lib/audit.js';
+import { audit, auditView } from '../../lib/audit.js';
 import { conflict, forbidden, notFound } from '../../lib/errors.js';
 import { publish } from '../../lib/events.js';
 import { idempotent } from '../../lib/idempotency.js';
@@ -124,7 +124,7 @@ route({
     );
     if (!item) throw notFound('Test');
     if (actor.branchId !== null && actor.branchId !== item.branchId) throw forbidden();
-    await audit(pool, actor, 'report.viewed', ['order_item', params.id], {}, item.branchId);
+    await auditView(pool, actor, 'report.viewed', ['order_item', params.id], item.branchId);
     const reports = await many(
       pool,
       `SELECT r.version_no AS "versionNo", r.status, r.results, r.comments, r.review_note AS "reviewNote",
@@ -352,7 +352,7 @@ route({
         ORDER BY o.created_at DESC`,
       [actor.patientId],
     );
-    await audit(pool, actor, 'report.viewed_by_patient', ['patient', actor.patientId!]);
+    await auditView(pool, actor, 'report.viewed_by_patient', ['patient', actor.patientId!]);
     return rows;
   },
 });

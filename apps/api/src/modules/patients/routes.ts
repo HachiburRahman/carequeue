@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { many, one, pool, withTx } from '../../db/pool.js';
-import { audit } from '../../lib/audit.js';
+import { audit, auditView } from '../../lib/audit.js';
 import { conflict, notFound } from '../../lib/errors.js';
 import { sha256 } from '../../lib/password.js';
 import { route } from '../../lib/route.js';
@@ -64,7 +64,7 @@ route({
   handler: async ({ actor, params }) => {
     const patient = await one(pool, `SELECT ${FIELDS} FROM patients p WHERE p.id = $1`, [params.id]);
     if (!patient) throw notFound('Patient');
-    await audit(pool, actor, 'patient.viewed', ['patient', params.id]);
+    await auditView(pool, actor, 'patient.viewed', ['patient', params.id]);
     const appointments = await many(
       pool,
       `SELECT a.id, a.status, a.serial_no AS "serialNo", s.starts_at AS "startsAt",

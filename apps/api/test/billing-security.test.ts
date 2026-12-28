@@ -145,3 +145,17 @@ describe('real-time events', () => {
     expect(isRelevant(me, { type: 'queue', sessionId: 's1' }, sessions)).toBe(true);
   });
 });
+
+describe('audit trail', () => {
+  it('records a sensitive read once, however often the screen refreshes', async () => {
+    const reception = await user('RECEPTIONIST', await branch());
+    const p = await patient();
+    await reception.agent.get(`/api/patients/${p.patientId}`).expect(200);
+    await reception.agent.get(`/api/patients/${p.patientId}`).expect(200);
+    const rows = await pool.query(
+      `SELECT 1 FROM audit_log WHERE action = 'patient.viewed' AND entity_id = $1`,
+      [p.patientId],
+    );
+    expect(rows.rowCount).toBe(1);
+  });
+});
